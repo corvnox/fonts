@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 corvnox
+
+[package]
+name = "fonts"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "GPL-3.0-or-later"
+description = "System monospace font discovery, integer cell metrics, and cached glyph rasterization for terminal UIs"
+readme = "README.md"
+keywords = ["font", "monospace", "terminal", "rasterization", "glyph"]
+categories = ["text-processing", "graphics", "command-line-utilities"]
+
+[dependencies]
+ab_glyph = "0.2.33"
+# Optional adapter to the `corvnox-render` glyph contract. The sibling path
+# crate is the only extra dependency; use `--no-default-features` for an
+# ab_glyph-only build.
+corvnox-render = { path = "../render", optional = true }
+
+[features]
+default = ["render"]
+render = ["dep:corvnox-render"]
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
