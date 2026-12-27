@@ -7,16 +7,16 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.100"
 license = "GPL-3.0-or-later"
-description = "System monospace font discovery, integer cell metrics, and cached glyph rasterization for terminal UIs"
+description = "System font discovery, cluster shaping, hinted rasterization, and integer cell metrics for terminal UIs"
 readme = "README.md"
 keywords = ["font", "monospace", "terminal", "rasterization", "glyph"]
 categories = ["text-processing", "graphics", "command-line-utilities"]
 
 [dependencies]
-ab_glyph = "0.2.33"
+swash = "0.2.11"
 # Optional adapter to the `corvnox-render` glyph contract. The sibling path
-# crate is the only extra dependency; use `--no-default-features` for an
-# ab_glyph-only build.
+# crate is the only extra dependency; use `--no-default-features` for a
+# swash-only build.
 corvnox-render = { path = "../render", optional = true }
 
 [features]

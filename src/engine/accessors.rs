@@ -40,7 +40,7 @@ impl FontEngine {
         self.fonts.len().saturating_sub(1)
     }
 
-    /// Returns the number of characters currently held in the glyph cache.
+    /// Returns the number of clusters currently held in the glyph cache.
     pub fn cached_glyph_count(&self) -> usize {
         self.cache.glyph_count()
     }

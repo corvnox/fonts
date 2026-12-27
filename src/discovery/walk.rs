@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 corvnox
 
-//! Bounded discovery of system font files under standard directories.
+//! Bounded filesystem walk over standard font directories.
 
 use std::collections::HashSet;
 use std::env;
 use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
+
+use super::ranking::{PREFERRED, PREFERRED_UI, Ranked};
 
 /// Maximum directory recursion depth below each root.
 const MAX_DEPTH: usize = 8;
@@ -16,57 +18,7 @@ const MAX_VISITED: usize = 16_384;
 /// Maximum font files collected before ranking.
 const MAX_COLLECTED: usize = 4_096;
 /// Maximum ranked candidates returned to the engine.
-const MAX_CANDIDATES: usize = 512;
-
-/// Preferred monospace filename stems, best first (matched case-insensitively).
-const PREFERRED: [&str; 11] = [
-    "dejavusansmono",
-    "liberationmono",
-    "notosansmono",
-    "jetbrainsmono",
-    "firacode",
-    "hack",
-    "ubuntumono",
-    "sourcecodepro",
-    "inconsolata",
-    "cascadiamono",
-    "courier",
-];
-
-/// Preferred proportional UI sans-serif filename stems, best first.
-const PREFERRED_UI: [&str; 17] = [
-    "inter-",
-    "inter.",
-    "sfpro",
-    "sf-pro",
-    "robotosans",
-    "notosans-regular",
-    "notosans-variable",
-    "cantarell",
-    "adwaitasans",
-    "liberationsans",
-    "dejavusans.ttf",
-    "dejavusans-",
-    "ubuntusans",
-    "source-sans",
-    "sourcesans",
-    "segoeui",
-    "helvetica",
-];
-
-/// Filename tokens that mark a non-regular (bold, italic, condensed, ...) face.
-const NON_REGULAR: [&str; 10] = [
-    "bold",
-    "italic",
-    "oblique",
-    "black",
-    "thin",
-    "light",
-    "medium",
-    "extra",
-    "semi",
-    "condensed",
-];
+pub(super) const MAX_CANDIDATES: usize = 512;
 
 /// Returns ranked TTF/OTF/TTC monospace candidates from the standard directories.
 pub(crate) fn system_font_candidates() -> Vec<PathBuf> {
@@ -78,7 +30,7 @@ pub(crate) fn system_ui_candidates() -> Vec<PathBuf> {
     candidates_from_roots_with(&standard_font_dirs(), &PREFERRED_UI)
 }
 
-fn standard_font_dirs() -> Vec<PathBuf> {
+pub(super) fn standard_font_dirs() -> Vec<PathBuf> {
     let mut dirs = vec![
         PathBuf::from("/usr/share/fonts"),
         PathBuf::from("/usr/local/share/fonts"),
@@ -91,11 +43,11 @@ fn standard_font_dirs() -> Vec<PathBuf> {
     dirs
 }
 
-fn candidates_from_roots(roots: &[PathBuf]) -> Vec<PathBuf> {
+pub(super) fn candidates_from_roots(roots: &[PathBuf]) -> Vec<PathBuf> {
     candidates_from_roots_with(roots, &PREFERRED)
 }
 
-fn candidates_from_roots_with(roots: &[PathBuf], preferred: &[&str]) -> Vec<PathBuf> {
+pub(super) fn candidates_from_roots_with(roots: &[PathBuf], preferred: &[&str]) -> Vec<PathBuf> {
     let mut collected = Vec::new();
     let mut visited = HashSet::new();
     let mut budget = MAX_VISITED;
@@ -157,7 +109,7 @@ fn walk(
     }
 }
 
-fn is_font_file(path: &Path) -> bool {
+pub(super) fn is_font_file(path: &Path) -> bool {
     path.extension()
         .and_then(OsStr::to_str)
         .is_some_and(|extension| {
@@ -166,57 +118,3 @@ fn is_font_file(path: &Path) -> bool {
                 || extension.eq_ignore_ascii_case("ttc")
         })
 }
-
-struct Ranked {
-    path: PathBuf,
-    name: String,
-    preference: usize,
-    style_penalty: u8,
-    collection_penalty: u8,
-}
-
-impl Ranked {
-    #[cfg(test)]
-    fn new(path: PathBuf) -> Self {
-        Self::with_preferred(path, &PREFERRED)
-    }
-
-    fn with_preferred(path: PathBuf, preferred: &[&str]) -> Self {
-        let name = path
-            .file_name()
-            .and_then(OsStr::to_str)
-            .map(str::to_ascii_lowercase)
-            .unwrap_or_default();
-        let preference = preferred
-            .iter()
-            .position(|stem| name.contains(stem))
-            .unwrap_or(preferred.len());
-        let style_penalty = u8::from(NON_REGULAR.iter().any(|token| name.contains(token)));
-        // Prefer standalone TTF/OTF files over font collections (.ttc).
-        let collection_penalty = u8::from(
-            path.extension()
-                .and_then(OsStr::to_str)
-                .is_some_and(|extension| extension.eq_ignore_ascii_case("ttc")),
-        );
-        Self {
-            path,
-            name,
-            preference,
-            style_penalty,
-            collection_penalty,
-        }
-    }
-
-    fn sort_key(&self) -> (usize, u8, u8, &str, &Path) {
-        (
-            self.preference,
-            self.style_penalty,
-            self.collection_penalty,
-            &self.name,
-            &self.path,
-        )
-    }
-}
-
-#[cfg(test)]
-mod tests;

@@ -85,5 +85,9 @@ fn adapter_handles_space_clusters_controls_and_missing_glyphs() {
             glyph.advance,
         )
     });
-    assert_eq!(cluster, base, "clusters use their first scalar");
+    assert!(
+        cluster.is_some(),
+        "combining cluster should resolve through the chain"
+    );
+    assert_ne!(cluster, base, "clusters shape their full scalar sequence");
 }

@@ -3,7 +3,8 @@
 
 //! Unit tests for coverage accessors and the synthetic replacement box.
 
-use super::{MAX_REPLACEMENT_DIM, RasterGlyph, replacement_box};
+use super::glyph::MAX_REPLACEMENT_DIM;
+use super::{RasterGlyph, replacement_box};
 
 #[test]
 fn coverage_accessors_are_bounds_checked() {

@@ -5,8 +5,8 @@
 //!
 //! Dependency direction is `fonts -> corvnox-render`: the renderer stays
 //! `no_std` and never depends on this crate. The adapter is compiled under the
-//! default `render` feature; disabling default features leaves `ab_glyph` as
-//! the only dependency and omits these impls.
+//! default `render` feature; disabling default features leaves `swash` as the
+//! only dependency and omits these impls.
 
 use corvnox_render::{GlyphBitmap, GlyphMetrics, GlyphSource};
 
@@ -32,14 +32,14 @@ impl GlyphSource for FontEngine {
 
     /// Returns a borrowed coverage bitmap for `cluster` without copying.
     ///
-    /// Multi-scalar clusters use their first scalar as the base character.
-    /// Missing glyphs follow [`FontEngine::glyph`] exactly: the primary and
-    /// fallback chain is searched, then `U+FFFD` and `?`, then a synthesized
-    /// hollow box sized to one cell. Control characters and empty clusters
-    /// return `None`, which tells the renderer to use its built-in fallback.
+    /// Clusters are shaped with their full scalar sequence (combining marks,
+    /// emoji ZWJ sequences, keycaps, flags). Missing glyphs follow
+    /// [`FontEngine::glyph_cluster`] exactly: the primary and fallback chain is
+    /// searched, then `U+FFFD` and `?`, then a synthesized hollow box sized to
+    /// one cell. Control characters and empty clusters return `None`, which
+    /// tells the renderer to use its built-in fallback.
     fn glyph_for(&mut self, cluster: &str) -> Option<GlyphBitmap<'_>> {
-        let ch = cluster.chars().next()?;
-        let glyph = FontEngine::glyph(self, ch)?;
+        let glyph = FontEngine::glyph_cluster(self, cluster)?;
         Some(GlyphBitmap::new(
             glyph.width,
             glyph.height,

@@ -44,6 +44,18 @@ fn main() -> ExitCode {
             println!("U+{:04X} {ch:?}: none", ch as u32);
         }
     }
+    for cluster in ["e\u{0301}", "a\u{0308}\u{0301}", "🇦🇷"] {
+        match engine.glyph_cluster(cluster) {
+            Some(glyph) => {
+                let ink = glyph.coverage.iter().filter(|&&pixel| pixel > 0).count();
+                println!(
+                    "cluster {cluster:?}: {}x{} at ({}, {}), advance {:.2}, ink {ink} px",
+                    glyph.width, glyph.height, glyph.left, glyph.top, glyph.advance
+                );
+            }
+            None => println!("cluster {cluster:?}: none"),
+        }
+    }
     println!("cached glyphs: {}", engine.cached_glyph_count());
     ExitCode::SUCCESS
 }

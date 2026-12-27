@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 corvnox
 
-//! Pixel-size validation and bounded font-file loading.
+//! Pixel-size validation and bounded font-file loading into owned font bytes.
 
 use std::fs;
 use std::io;
 use std::path::Path;
 
-use ab_glyph::{FontArc, FontVec};
+use swash::{CacheKey, FontRef};
 
 use crate::error::FontError;
 
@@ -26,11 +26,34 @@ pub(crate) fn validate_size(px_size: f32) -> Result<(), FontError> {
     }
 }
 
-/// Reads `path` and parses face 0 as a TTF, OTF, or TTC font.
+/// An owned, validated font file face 0.
+///
+/// The bytes stay resident so `FontRef` views can be materialized cheaply
+/// without re-reading or re-validating the file. The cache key is captured at
+/// load time so swash's internal caches keep hitting across lookups.
+#[derive(Clone)]
+pub(crate) struct LoadedFont {
+    data: Vec<u8>,
+    offset: u32,
+    key: CacheKey,
+}
+
+impl LoadedFont {
+    /// Returns a borrowed swash view of the loaded face.
+    pub(crate) fn as_ref(&self) -> FontRef<'_> {
+        FontRef {
+            data: &self.data,
+            offset: self.offset,
+            key: self.key,
+        }
+    }
+}
+
+/// Reads `path` and validates face 0 as a TTF, OTF, or TTC font.
 ///
 /// The file is stat-ed first so oversized files are never read into memory and
 /// non-regular files (directories, sockets) are rejected as [`FontError::Io`].
-pub(crate) fn load_font(path: &Path) -> Result<FontArc, FontError> {
+pub(crate) fn load_font(path: &Path) -> Result<LoadedFont, FontError> {
     let metadata = fs::metadata(path).map_err(|source| FontError::Io {
         path: path.to_path_buf(),
         source,
@@ -56,12 +79,13 @@ pub(crate) fn load_font(path: &Path) -> Result<FontArc, FontError> {
             path: path.to_path_buf(),
         });
     }
-    let font = FontVec::try_from_vec_and_index(data, 0)
-        .map(FontArc::new)
-        .map_err(|_| FontError::InvalidFont {
+    let (offset, key) = {
+        let font = FontRef::from_index(&data, 0).ok_or_else(|| FontError::InvalidFont {
             path: path.to_path_buf(),
         })?;
-    Ok(font)
+        (font.offset, font.key)
+    };
+    Ok(LoadedFont { data, offset, key })
 }
 
 #[cfg(test)]

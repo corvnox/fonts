@@ -14,6 +14,7 @@ use fonts::FontEngine;
 
 const ASCII: std::ops::RangeInclusive<u8> = 0x20..=0x7e;
 const MIXED: &[char] = &['A', 'g', '0', ' ', 'é', 'Ω', '─', '中', '\u{10FFFD}'];
+const CLUSTERS: &[&str] = &["A", "e\u{0301}", "a\u{0308}\u{0301}", "Ω", "中", "─"];
 
 fn measure(mut run: impl FnMut() -> usize, iterations: usize) -> (Duration, usize) {
     let started = Instant::now();
@@ -50,6 +51,9 @@ fn main() -> ExitCode {
     }
     for &ch in MIXED {
         let _ = engine.glyph(ch);
+    }
+    for &cluster in CLUSTERS {
+        let _ = engine.glyph_cluster(cluster);
     }
     println!(
         "warm cache: {} glyphs (max {})",
@@ -90,6 +94,22 @@ fn main() -> ExitCode {
     );
     report("cached mixed lookup", elapsed, iterations, checksum);
 
+    let (elapsed, checksum) = measure(
+        || {
+            let mut sum = 0_usize;
+            for index in 0..iterations {
+                let cluster = CLUSTERS[index % CLUSTERS.len()];
+                if let Some(glyph) = engine.glyph_cluster(cluster) {
+                    sum = sum.wrapping_add(glyph.coverage.len());
+                }
+            }
+            black_box(sum);
+            sum
+        },
+        iterations,
+    );
+    report("cached cluster lookup", elapsed, iterations, checksum);
+
     // Cold lookups: clear the cache through the public resize API, then fetch
     // the printable ASCII range once. Timed separately from the clear so the
     // number reflects metric recomputation plus fresh rasterization.
@@ -123,38 +143,27 @@ fn main() -> ExitCode {
         fetch_time.as_secs_f64() * 1e9 / fetches as f64
     );
 
-    // Compare resizing an existing engine against re-parsing the font file.
-    let path = engine.primary_path().to_path_buf();
-    let parse_rounds = rounds.min(200);
-    let started = Instant::now();
-    for _ in 0..parse_rounds {
-        match FontEngine::from_file(&path, 24.0) {
-            Ok(fresh) => {
-                black_box(fresh.metrics());
-            }
-            Err(error) => {
-                eprintln!("reload failed: {error}");
-                return ExitCode::FAILURE;
-            }
-        }
-    }
-    let parse_time = started.elapsed();
-    let started = Instant::now();
-    for _ in 0..parse_rounds {
-        if let Err(error) = engine.set_px_size(24.0) {
+    let cluster_rounds = rounds.min(2_000);
+    let mut cluster_time = Duration::ZERO;
+    let mut cluster_checksum = 0_usize;
+    for _ in 0..cluster_rounds {
+        if let Err(error) = engine.set_px_size(16.0) {
             eprintln!("resize failed: {error}");
             return ExitCode::FAILURE;
         }
-        black_box(engine.metrics());
+        let started = Instant::now();
+        for &cluster in CLUSTERS {
+            if let Some(glyph) = engine.glyph_cluster(cluster) {
+                cluster_checksum = cluster_checksum.wrapping_add(glyph.coverage.len());
+            }
+        }
+        cluster_time += started.elapsed();
     }
-    let resize_time = started.elapsed();
+    black_box(cluster_checksum);
     println!(
-        "font parse (from_file 24.0) x{parse_rounds}: {:.1} us/call",
-        parse_time.as_secs_f64() * 1e6 / parse_rounds as f64
-    );
-    println!(
-        "set_px_size(24.0) x{parse_rounds}: {:.1} us/call",
-        resize_time.as_secs_f64() * 1e6 / parse_rounds as f64
+        "cold cluster shaping x{}: {:.1} ns/cluster ({cluster_checksum} byte-checksum)",
+        cluster_rounds * CLUSTERS.len(),
+        cluster_time.as_secs_f64() * 1e9 / (cluster_rounds * CLUSTERS.len()).max(1) as f64
     );
 
     ExitCode::SUCCESS

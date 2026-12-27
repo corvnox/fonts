@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 corvnox
 
-//! System monospace font engine for terminal window UIs.
+//! System font engine for terminal window UIs: discovery, cluster-aware swash
+//! shaping, hinted grayscale rasterization, and deterministic cell metrics.
 //!
 //! `fonts` discovers system font files with `std::fs` only, loads the best
-//! monospace candidate through `ab_glyph`, computes deterministic integer cell
-//! metrics, and rasterizes glyphs on demand into cached coverage bitmaps.
+//! candidate through `swash`, computes deterministic integer cell metrics, and
+//! shapes/rasterizes grapheme clusters on demand into cached coverage bitmaps.
 //!
 //! # Example
 //!
@@ -17,14 +18,16 @@
 //!     let metrics = engine.metrics();
 //!     println!("cell: {}x{}", metrics.cell_width, metrics.cell_height);
 //!
-//!     if let Some(glyph) = engine.glyph('A') {
-//!         // Composite bitmap pixel (gx, gy) at:
-//!         //   x = cell_x + glyph.left + gx
-//!         //   y = cell_y + metrics.ascent + glyph.top + gy
-//!         println!(
-//!             "'A' is {}x{} at ({}, {}) with advance {}",
-//!             glyph.width, glyph.height, glyph.left, glyph.top, glyph.advance
-//!         );
+//!     for cluster in fonts::graphemes("Hello, e\u{0301}") {
+//!         if let Some(glyph) = engine.glyph_cluster(cluster) {
+//!             // Composite bitmap pixel (gx, gy) at:
+//!             //   x = cell_x + glyph.left + gx
+//!             //   y = cell_y + metrics.ascent + glyph.top + gy
+//!             println!(
+//!                 "{cluster:?} is {}x{} at ({}, {}) with advance {}",
+//!                 glyph.width, glyph.height, glyph.left, glyph.top, glyph.advance
+//!             );
+//!         }
 //!     }
 //!     Ok(())
 //! }
@@ -43,10 +46,13 @@
 //!
 //! # Missing glyphs
 //!
-//! [`FontEngine::glyph`] searches the primary font and then the loaded
-//! fallbacks. When none maps the character to a drawable outline, the chain's
-//! `U+FFFD` replacement character is tried, then `?`, and finally a hollow
-//! box sized to one cell is synthesized. Control characters return `None`.
+//! [`FontEngine::glyph`] and [`FontEngine::glyph_cluster`] search the primary
+//! font and then the loaded fallbacks. Multi-scalar clusters are shaped as a
+//! unit (combining marks, composed sequences, emoji ZWJ/keycap/flag clusters)
+//! and composed into one bitmap. When none maps the cluster to a drawable
+//! outline, the chain's `U+FFFD` replacement character is tried, then `?`, and
+//! finally a hollow box sized to one cell is synthesized. Control characters
+//! return `None`.
 //!
 //! # Renderer adapter
 //!
@@ -59,7 +65,8 @@
 //!
 //! Pixel sizes must be finite, positive, and at most [`MAX_PX_SIZE`]; font
 //! files larger than [`MAX_FONT_BYTES`] are rejected without being parsed. The
-//! glyph cache holds at most [`FontEngine::MAX_CACHED_GLYPHS`] characters.
+//! glyph cache holds at most [`FontEngine::MAX_CACHED_GLYPHS`] clusters;
+//! cluster shaping is bounded to 32 scalars / 128 UTF-8 bytes and 64 glyphs.
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
@@ -72,9 +79,12 @@ mod metrics;
 mod raster;
 #[cfg(feature = "render")]
 mod render;
+mod shape;
 
+pub use discovery::family_candidates;
 pub use engine::FontEngine;
 pub use error::FontError;
 pub use load::{MAX_FONT_BYTES, MAX_PX_SIZE};
 pub use metrics::FontMetrics;
 pub use raster::RasterGlyph;
+pub use shape::{Graphemes, graphemes};
