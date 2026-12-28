@@ -48,12 +48,7 @@ pub(super) fn candidates_from_roots(roots: &[PathBuf]) -> Vec<PathBuf> {
 }
 
 pub(super) fn candidates_from_roots_with(roots: &[PathBuf], preferred: &[&str]) -> Vec<PathBuf> {
-    let mut collected = Vec::new();
-    let mut visited = HashSet::new();
-    let mut budget = MAX_VISITED;
-    for root in roots {
-        walk(root, 0, &mut visited, &mut collected, &mut budget);
-    }
+    let collected = collect_font_paths(roots);
     let mut ranked: Vec<Ranked> = collected
         .into_iter()
         .map(|path| Ranked::with_preferred(path, preferred))
@@ -61,6 +56,17 @@ pub(super) fn candidates_from_roots_with(roots: &[PathBuf], preferred: &[&str]) 
     ranked.sort_by(|a, b| a.sort_key().cmp(&b.sort_key()));
     ranked.truncate(MAX_CANDIDATES);
     ranked.into_iter().map(|candidate| candidate.path).collect()
+}
+
+/// Walks `roots` once and returns all font files found within the budget.
+pub(super) fn collect_font_paths(roots: &[PathBuf]) -> Vec<PathBuf> {
+    let mut collected = Vec::new();
+    let mut visited = HashSet::new();
+    let mut budget = MAX_VISITED;
+    for root in roots {
+        walk(root, 0, &mut visited, &mut collected, &mut budget);
+    }
+    collected
 }
 
 fn walk(

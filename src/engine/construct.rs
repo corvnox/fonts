@@ -3,17 +3,24 @@
 
 //! Font engine construction, resizing, fallback loading, and family selection.
 
+use std::collections::HashSet;
 use std::path::Path;
 
 use super::FontEngine;
-use crate::discovery::{family_candidates, system_font_candidates, system_ui_candidates};
+use crate::discovery::{
+    family_candidates, system_fallback_candidates, system_font_candidates, system_ui_candidates,
+};
 use crate::error::FontError;
-use crate::load::{load_font, validate_size};
+use crate::load::{LoadedFont, load_font, validate_size};
 
 /// Maximum number of ranked system candidates tried by discovery constructors.
 const MAX_LOAD_ATTEMPTS: usize = 64;
 /// Maximum fallback fonts accepted by [`Self::with_fallback`].
 const MAX_FALLBACKS: usize = 64;
+/// Maximum automatic fallback fonts loaded per engine.
+const MAX_AUTO_FALLBACKS: usize = 8;
+/// Largest fallback font file loaded automatically.
+const MAX_AUTO_FALLBACK_BYTES: u64 = 32 * 1024 * 1024;
 
 impl FontEngine {
     /// Discovers a system monospace font and loads the best candidate at `px_size`.
@@ -36,7 +43,8 @@ impl FontEngine {
         validate_size(px_size)?;
         for path in system_font_candidates().into_iter().take(MAX_LOAD_ATTEMPTS) {
             if let Ok(font) = load_font(&path) {
-                return Ok(Self::assemble(path, font, Vec::new(), px_size));
+                let fallbacks = auto_fallbacks(&path);
+                return Ok(Self::assemble(path, font, fallbacks, px_size));
             }
         }
         Err(FontError::NoFontsFound)
@@ -57,7 +65,8 @@ impl FontEngine {
         validate_size(px_size)?;
         for path in system_ui_candidates().into_iter().take(MAX_LOAD_ATTEMPTS) {
             if let Ok(font) = load_font(&path) {
-                return Ok(Self::assemble(path, font, Vec::new(), px_size));
+                let fallbacks = auto_fallbacks(&path);
+                return Ok(Self::assemble(path, font, fallbacks, px_size));
             }
         }
         Self::system(px_size)
@@ -81,7 +90,8 @@ impl FontEngine {
             .take(MAX_LOAD_ATTEMPTS)
         {
             if let Ok(font) = load_font(&path) {
-                return Ok(Self::assemble(path, font, Vec::new(), px_size));
+                let fallbacks = auto_fallbacks(&path);
+                return Ok(Self::assemble(path, font, fallbacks, px_size));
             }
         }
         Err(FontError::NoFontsFound)
@@ -100,12 +110,8 @@ impl FontEngine {
     pub fn from_file(path: &Path, px_size: f32) -> Result<Self, FontError> {
         validate_size(px_size)?;
         let font = load_font(path)?;
-        Ok(Self::assemble(
-            path.to_path_buf(),
-            font,
-            Vec::new(),
-            px_size,
-        ))
+        let fallbacks = auto_fallbacks(path);
+        Ok(Self::assemble(path.to_path_buf(), font, fallbacks, px_size))
     }
 
     /// Loads `primary` plus an ordered list of fallback fonts at `px_size`.
@@ -138,4 +144,35 @@ impl FontEngine {
         }
         Ok(Self::assemble(primary.to_path_buf(), font, extra, px_size))
     }
+}
+
+/// Loads a bounded set of system fallback fonts for glyphs missing from the
+/// primary face, skipping color-bitmap-only fonts and oversized files.
+fn auto_fallbacks(primary: &Path) -> Vec<LoadedFont> {
+    let mut seen = HashSet::new();
+    if let Some(name) = primary.file_name().and_then(|value| value.to_str()) {
+        seen.insert(name.to_ascii_lowercase());
+    }
+    let mut loaded = Vec::new();
+    for path in system_fallback_candidates() {
+        if loaded.len() >= MAX_AUTO_FALLBACKS {
+            break;
+        }
+        let Some(name) = path.file_name().and_then(|value| value.to_str()) else {
+            continue;
+        };
+        if !seen.insert(name.to_ascii_lowercase()) {
+            continue;
+        }
+        let size_ok = std::fs::metadata(&path)
+            .map(|meta| meta.is_file() && meta.len() <= MAX_AUTO_FALLBACK_BYTES)
+            .unwrap_or(false);
+        if !size_ok {
+            continue;
+        }
+        if let Ok(font) = load_font(&path) {
+            loaded.push(font);
+        }
+    }
+    loaded
 }
