@@ -34,25 +34,16 @@ pub struct FontMetrics {
     pub px_size: f32,
 }
 
-/// Computes the pixel-per-em rasterization size for a nominal `px_size`.
+/// Computes the pixel-per-em rasterization size for a requested `px_size`.
 ///
-/// The nominal size is interpreted as the font's ascent plus descent height,
-/// matching the historical API and keeping chrome/terminal text sizes stable.
-/// The result is clamped to a positive, bounded range so malformed fonts cannot
-/// request unbounded rasterization.
-pub(crate) fn effective_ppem(font: &FontRef<'_>, px_size: f32) -> f32 {
-    let raw = font.metrics(&[]);
-    let upem = f32::from(raw.units_per_em);
-    let height = raw.ascent + raw.descent;
-    let ppem = if upem > 0.0 && height.is_finite() && height > 0.0 {
-        px_size * upem / height
-    } else {
-        px_size
-    };
-    if ppem.is_finite() && ppem > 0.0 {
-        ppem.clamp(0.01, MAX_PX_SIZE * 4.0)
-    } else {
+/// `px_size` is the font's em size in pixels (matching common terminal and
+/// desktop font-size conventions). The result is clamped to a positive,
+/// bounded range so malformed fonts cannot request unbounded rasterization.
+pub(crate) fn effective_ppem(_font: &FontRef<'_>, px_size: f32) -> f32 {
+    if px_size.is_finite() && px_size > 0.0 {
         px_size.clamp(0.01, MAX_PX_SIZE * 4.0)
+    } else {
+        0.01
     }
 }
 

@@ -42,6 +42,25 @@ pub(super) const PREFERRED_UI: [&str; 17] = [
     "helvetica",
 ];
 
+/// Preferred fallback filename stems for missing glyphs, best first.
+pub(super) const PREFERRED_FALLBACK: [&str; 15] = [
+    "nerdfont",
+    "nerd-font",
+    "powerline",
+    "fontawesome",
+    "awesome",
+    "emoji",
+    "symbols",
+    "symbola",
+    "dejavusans.ttf",
+    "dejavusans-",
+    "notosans-regular",
+    "notosans-variable",
+    "liberationsans",
+    "freeserif",
+    "freesans",
+];
+
 /// Filename tokens that mark a non-regular (bold, italic, condensed, ...) face.
 const NON_REGULAR: [&str; 10] = [
     "bold",

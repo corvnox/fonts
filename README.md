@@ -43,13 +43,13 @@ framework, no `fontdb`/`cosmic-text`, and no `unsafe`.
   clipped to the cell box. Shaped glyphs are composed into one `RasterGlyph`
   with integer union bounds; combining marks that would drift outside the base
   ink are re-centered over it.
-- **Metrics**: `px_size` is the nominal ascent+descent height; effective ppem
-  derives from the primary font's raw metrics to keep text sizes stable.
+- **Metrics**: `px_size` is the font em size in pixels (rasterized ppem).
   Monospace `cell_width = ceil(max glyph advance)`; `cell_height = max(1,
   ascent + descent + line_gap)`.
-- **Glyphs**: lazy rasterization with a bounded cluster cache, ordered fallback
-  chain, `U+FFFD`/`?` replacement characters, and a synthesized hollow-box
-  replacement when nothing else has ink.
+- **Glyphs**: lazy rasterization with a bounded cluster cache, an automatic
+  bounded fallback chain (Nerd Fonts, symbols, emoji, sans), `U+FFFD`/`?`
+  replacement characters, and a synthesized hollow-box replacement when nothing
+  else has ink.
 - **Renderer adapter**: with the default `render` feature, `FontEngine`
   implements `corvnox_render::GlyphSource` (borrowed coverage bitmaps, no copy)
   and exposes `glyph_metrics()`; `glyph_for(cluster)` uses the full cluster.
@@ -148,7 +148,7 @@ fonts = { path = "../fonts" }
 use fonts::FontEngine;
 
 fn main() -> Result<(), FontError> {
-    // Discover and load the best system monospace font at 16 px nominal height.
+    // Discover and load the best system monospace font at 16 px em size.
     let mut engine = FontEngine::system(16.0)?;
     let metrics = engine.metrics();
     println!(
@@ -215,7 +215,7 @@ transparent, `255` fully covered). Blank glyphs such as space have `width == 0`,
 ## Metrics
 
 Metrics come from the primary font's raw swash metrics at the requested
-`px_size`, interpreted as nominal ascent+descent height:
+`px_size` em size (used directly as ppem):
 
 - `cell_width`: monospace ceiling of the font's maximum glyph advance; for
   proportional faces the ceiling of a probe advance (`M`, `0`, `W`, space, `A`,

@@ -41,11 +41,11 @@
   píxeles desde el origen de la línea base (y hacia abajo) hasta la esquina
   superior izquierda del mapa; componer el píxel `(gx, gy)` en
   `(cell_x + left + gx, cell_y + ascent + top + gy)`.
-- **Métricas**: `px_size` es la altura nominal ascenso+descenso; el ppem
-  efectivo se deriva de las métricas crudas de la fuente primaria para mantener
-  estables los tamaños de cromo/terminal. En monoespaciadas `cell_width =
-  ceil(avance máximo)`; `cell_height >= ascenso + descenso + interlineado`.
-  `glyph_metrics()` mapea la línea base a `ascent`.
+- **Métricas**: `px_size` es el tamaño em de la fuente en píxeles (usado como
+  ppem). En monoespaciadas `cell_width = ceil(avance máximo)`; `cell_height >=
+  ascenso + descenso + interlineado`. `glyph_metrics()` mapea la línea base a
+  `ascent`. Los constructores de sistema cargan una cadena de fallback acotada
+  (Nerd Fonts, símbolos, emoji, sans) para glifos ausentes.
 - **Clústeres**: la entrada se acota a 32 escalares / 128 bytes y 64 glifos con
   forma. Solo se forman clústeres con mapeo completo; los incompletos caen a
   `U+FFFD`, `?`, luego la caja hueca de una celda. Controles y vacío dan `None`.

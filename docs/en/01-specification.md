@@ -40,10 +40,11 @@ English | [Español](../es/01-specification.md)
 - **Coordinate convention**: `left`/`top` are integer pixel offsets from the
   baseline origin (y down) to the bitmap top-left; composite pixel `(gx, gy)`
   at `(cell_x + left + gx, cell_y + ascent + top + gy)`.
-- **Metrics**: `px_size` is the nominal ascent+descent height; the effective
-  ppem is derived from the primary font's raw metrics so chrome/terminal sizes
-  stay stable. Monospace `cell_width = ceil(max advance)`; `cell_height >=
+- **Metrics**: `px_size` is the font em size in pixels (used as ppem).
+  Monospace `cell_width = ceil(max advance)`; `cell_height >=
   ascent + descent + line_gap`. `glyph_metrics()` maps baseline to `ascent`.
+  System constructors load a bounded automatic fallback chain (Nerd Fonts,
+  symbols, emoji, sans) for missing glyphs.
 - **Clusters**: input is bounded to 32 scalars / 128 bytes and 64 shaped
   glyphs. Shapes are complete-mapping only; incomplete clusters fall back to
   `U+FFFD`, `?`, then the one-cell hollow box. Control and empty clusters

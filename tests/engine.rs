@@ -50,7 +50,7 @@ fn system_metrics_are_positive_and_consistent() {
     assert_eq!(engine.cell_width(), metrics.cell_width);
     assert_eq!(engine.cell_height(), metrics.cell_height);
     assert!(engine.primary_path().is_file());
-    assert_eq!(engine.fallback_count(), 0);
+    assert!(engine.fallback_count() <= 8);
 }
 
 #[test]
@@ -61,6 +61,7 @@ fn system_discovery_is_deterministic() {
     let second = FontEngine::system(15.5).expect("second discovery should succeed");
     assert_eq!(first.primary_path(), second.primary_path());
     assert_eq!(first.metrics(), second.metrics());
+    assert_eq!(first.fallback_count(), second.fallback_count());
 }
 
 #[test]
@@ -139,7 +140,7 @@ fn from_file_matches_discovered_system_font() {
     let mut engine = FontEngine::from_file(&path, 16.0).expect("discovered font should load");
     assert_eq!(engine.primary_path(), path.as_path());
     assert_eq!(engine.metrics(), system.metrics());
-    assert_eq!(engine.fallback_count(), 0);
+    assert_eq!(engine.fallback_count(), system.fallback_count());
     let glyph = engine.glyph('A').expect("'A' should resolve");
     assert!(glyph.coverage.iter().any(|&coverage| coverage > 0));
 }
@@ -166,7 +167,7 @@ fn set_px_size_recomputes_metrics_and_rerasterizes_glyphs() {
     let mut fresh = FontEngine::from_file(&path, 24.0).expect("fresh engine at 24 px");
     assert_eq!(engine.metrics(), fresh.metrics());
     assert_eq!(engine.primary_path(), path.as_path());
-    assert_eq!(engine.fallback_count(), 0);
+    assert_eq!(engine.fallback_count(), fresh.fallback_count());
     let resized_glyph = engine.glyph('A').expect("'A' at 24 px");
     let expected_glyph = fresh.glyph('A').expect("'A' at 24 px in fresh engine");
     assert_eq!(resized_glyph, expected_glyph);
