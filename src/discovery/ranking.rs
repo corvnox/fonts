@@ -43,12 +43,32 @@ pub(super) const PREFERRED_UI: [&str; 17] = [
 ];
 
 /// Preferred fallback filename stems for missing glyphs, best first.
-pub(super) const PREFERRED_FALLBACK: [&str; 15] = [
+///
+/// CJK families are loaded before generic symbol fonts so Japanese and Chinese
+/// text resolves without waiting behind unrelated fallbacks. Sans faces are
+/// preferred over serif; non-regular faces are filtered by the fallback pass.
+pub(super) const PREFERRED_FALLBACK: [&str; 31] = [
     "nerdfont",
     "nerd-font",
     "powerline",
     "fontawesome",
     "awesome",
+    "notosanscjk",
+    "notosansmonocjk",
+    "sourcehansans",
+    "sourcehansanscn",
+    "wenquanyimicrohei",
+    "wqy",
+    "droidfallback",
+    "droidsansfallback",
+    "ipaexgothic",
+    "ipagothic",
+    "ipamona",
+    "takao",
+    "vlgothic",
+    "cjk",
+    "sourcehanserif",
+    "notoserifcjk",
     "emoji",
     "symbols",
     "symbola",
@@ -62,7 +82,7 @@ pub(super) const PREFERRED_FALLBACK: [&str; 15] = [
 ];
 
 /// Filename tokens that mark a non-regular (bold, italic, condensed, ...) face.
-const NON_REGULAR: [&str; 10] = [
+pub(super) const NON_REGULAR: [&str; 10] = [
     "bold",
     "italic",
     "oblique",

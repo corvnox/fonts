@@ -47,7 +47,7 @@ framework, no `fontdb`/`cosmic-text`, and no `unsafe`.
   Monospace `cell_width = ceil(max glyph advance)`; `cell_height = max(1,
   ascent + descent + line_gap)`.
 - **Glyphs**: lazy rasterization with a bounded cluster cache, an automatic
-  bounded fallback chain (Nerd Fonts, symbols, emoji, sans), `U+FFFD`/`?`
+  bounded fallback chain (Nerd Fonts, CJK/Japanese/Chinese, symbols, emoji, sans), `U+FFFD`/`?`
   replacement characters, and a synthesized hollow-box replacement when nothing
   else has ink.
 - **Renderer adapter**: with the default `render` feature, `FontEngine`

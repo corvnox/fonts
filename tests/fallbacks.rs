@@ -48,3 +48,34 @@ fn installed_nerd_font_fallback_resolves_private_use_icon() {
         "U+F418 must resolve from the fallback chain, not the replacement glyph"
     );
 }
+
+#[test]
+fn installed_cjk_fallback_resolves_japanese_and_chinese_glyphs() {
+    if fonts::family_candidates("CJK").is_empty() {
+        eprintln!("skipping: no CJK fallback font is installed");
+        return;
+    }
+    let Some(mut engine) = system_engine(16.0) else {
+        return;
+    };
+    assert!(engine.fallback_count() <= 8);
+    let replacement = engine
+        .glyph('\u{10FFFD}')
+        .expect("unsupported scalar resolves to replacement")
+        .clone();
+    for ch in [
+        'あ', 'ア', '漢', '字', '中', '文', '日', '本', '語', '東', '京',
+    ] {
+        let glyph = engine.glyph(ch).expect("CJK glyph resolves");
+        assert!(
+            glyph.coverage.iter().any(|&pixel| pixel > 0),
+            "U+{:04X} {ch} must have ink",
+            ch as u32
+        );
+        assert_ne!(
+            glyph, &replacement,
+            "U+{:04X} {ch} must come from a CJK fallback, not the replacement glyph",
+            ch as u32
+        );
+    }
+}
