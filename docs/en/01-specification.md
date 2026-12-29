@@ -44,7 +44,8 @@ English | [Español](../es/01-specification.md)
   Monospace `cell_width = ceil(max advance)`; `cell_height >=
   ascent + descent + line_gap`. `glyph_metrics()` maps baseline to `ascent`.
   System constructors load a bounded automatic fallback chain (Nerd Fonts,
-  symbols, emoji, sans) for missing glyphs.
+  CJK/Japanese/Chinese, symbols, emoji, sans) for missing glyphs; one regular
+  CJK family is selected before loading additional fallbacks.
 - **Clusters**: input is bounded to 32 scalars / 128 bytes and 64 shaped
   glyphs. Shapes are complete-mapping only; incomplete clusters fall back to
   `U+FFFD`, `?`, then the one-cell hollow box. Control and empty clusters

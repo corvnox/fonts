@@ -8,7 +8,8 @@ use std::path::Path;
 
 use super::FontEngine;
 use crate::discovery::{
-    family_candidates, system_fallback_candidates, system_font_candidates, system_ui_candidates,
+    family_candidates, is_cjk_font_name, system_fallback_candidates, system_font_candidates,
+    system_ui_candidates,
 };
 use crate::error::FontError;
 use crate::load::{LoadedFont, load_font, validate_size};
@@ -154,6 +155,7 @@ fn auto_fallbacks(primary: &Path) -> Vec<LoadedFont> {
         seen.insert(name.to_ascii_lowercase());
     }
     let mut loaded = Vec::new();
+    let mut loaded_cjk = false;
     for path in system_fallback_candidates() {
         if loaded.len() >= MAX_AUTO_FALLBACKS {
             break;
@@ -161,7 +163,12 @@ fn auto_fallbacks(primary: &Path) -> Vec<LoadedFont> {
         let Some(name) = path.file_name().and_then(|value| value.to_str()) else {
             continue;
         };
-        if !seen.insert(name.to_ascii_lowercase()) {
+        let lower = name.to_ascii_lowercase();
+        let cjk = is_cjk_font_name(name);
+        if cjk && loaded_cjk {
+            continue;
+        }
+        if !seen.insert(lower) {
             continue;
         }
         let size_ok = std::fs::metadata(&path)
@@ -171,6 +178,9 @@ fn auto_fallbacks(primary: &Path) -> Vec<LoadedFont> {
             continue;
         }
         if let Ok(font) = load_font(&path) {
+            if cjk {
+                loaded_cjk = true;
+            }
             loaded.push(font);
         }
     }

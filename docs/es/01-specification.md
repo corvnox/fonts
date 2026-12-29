@@ -45,7 +45,8 @@
   ppem). En monoespaciadas `cell_width = ceil(avance máximo)`; `cell_height >=
   ascenso + descenso + interlineado`. `glyph_metrics()` mapea la línea base a
   `ascent`. Los constructores de sistema cargan una cadena de fallback acotada
-  (Nerd Fonts, símbolos, emoji, sans) para glifos ausentes.
+  (Nerd Fonts, CJK/japonés/chino, símbolos, emoji, sans) para glifos ausentes;
+  se selecciona una familia CJK regular antes de cargar más fallbacks.
 - **Clústeres**: la entrada se acota a 32 escalares / 128 bytes y 64 glifos con
   forma. Solo se forman clústeres con mapeo completo; los incompletos caen a
   `U+FFFD`, `?`, luego la caja hueca de una celda. Controles y vacío dan `None`.

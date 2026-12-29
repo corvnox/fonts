@@ -8,7 +8,7 @@ mod family;
 mod ranking;
 mod walk;
 
-pub(crate) use fallback::system_fallback_candidates;
+pub(crate) use fallback::{is_cjk_font_name, system_fallback_candidates};
 pub use family::family_candidates;
 pub(crate) use walk::{system_font_candidates, system_ui_candidates};
 

@@ -5,7 +5,7 @@
 
 use std::path::{Path, PathBuf};
 
-use super::ranking::{PREFERRED_FALLBACK, Ranked};
+use super::ranking::{NON_REGULAR, PREFERRED_FALLBACK, Ranked};
 use super::walk::{collect_font_paths, standard_font_dirs};
 
 /// Maximum fallback font candidates returned after ranking.
@@ -14,7 +14,29 @@ pub(super) const MAX_FALLBACK_CANDIDATES: usize = 32;
 /// Filename tokens skipped when selecting fallback fonts.
 const EXCLUDED: [&str; 1] = ["color"];
 
-/// Returns ranked system fallback candidates (symbols, emoji, Nerd Fonts, ...).
+/// Filename tokens identifying CJK-capable fallback families.
+pub(crate) const CJK_FALLBACK_TOKENS: [&str; 12] = [
+    "cjk",
+    "sourcehan",
+    "wenquanyi",
+    "wqy",
+    "ipaexgothic",
+    "ipagothic",
+    "ipamona",
+    "takao",
+    "vlgothic",
+    "droidfallback",
+    "droidsansfallback",
+    "unifont",
+];
+
+/// Returns `true` when `name` belongs to a CJK fallback family.
+pub(crate) fn is_cjk_font_name(name: &str) -> bool {
+    let name = name.to_ascii_lowercase();
+    CJK_FALLBACK_TOKENS.iter().any(|token| name.contains(token))
+}
+
+/// Returns ranked system fallback candidates (symbols, CJK, emoji, Nerd Fonts, ...).
 pub(crate) fn system_fallback_candidates() -> Vec<PathBuf> {
     fallback_candidates_from_roots(&standard_font_dirs())
 }
@@ -36,7 +58,9 @@ fn is_fallback_candidate(path: &Path) -> bool {
         return false;
     };
     let name = name.to_ascii_lowercase();
-    if EXCLUDED.iter().any(|token| name.contains(token)) {
+    if EXCLUDED.iter().any(|token| name.contains(token))
+        || NON_REGULAR.iter().any(|token| name.contains(token))
+    {
         return false;
     }
     PREFERRED_FALLBACK.iter().any(|token| name.contains(token))
@@ -53,6 +77,15 @@ mod tests {
             "NotoSansSymbols-Regular.ttf"
         )));
         assert!(is_fallback_candidate(Path::new("DejaVuSans.ttf")));
+        assert!(is_fallback_candidate(Path::new("NotoSansCJK-Regular.ttc")));
+        assert!(is_fallback_candidate(Path::new("NotoSerifCJK-Regular.ttc")));
+        assert!(is_fallback_candidate(Path::new(
+            "SourceHanSans-Regular.otf"
+        )));
+        assert!(is_cjk_font_name("NotoSansCJK-Regular.ttc"));
+        assert!(is_cjk_font_name("ipaexgothic-regular.ttf"));
+        assert!(!is_cjk_font_name("DejaVuSans.ttf"));
+        assert!(!is_fallback_candidate(Path::new("NotoSansCJK-Bold.ttc")));
         assert!(!is_fallback_candidate(Path::new("NotoColorEmoji.ttf")));
         assert!(!is_fallback_candidate(Path::new("DejaVuSansMono.ttf")));
         assert!(!is_fallback_candidate(Path::new("Unknown.ttf")));
